@@ -2,9 +2,9 @@
 
 A macro recorder for Windows that records WHAT you clicked as well as WHERE.
 
-https://github.com/bosswatt/huella/blob/main/R30-Sunset-Demo.gif (real-time)
-https://github.com/bosswatt/huella/blob/main/R30-Real-Time-Demo.gif (real-time)
-https://github.com/bosswatt/huella/blob/main/R30-Freehand-QR-Code.gif (edited)
+1. https://github.com/bosswatt/huella/blob/main/R30-Sunset-Demo.gif (real-time)
+2. https://github.com/bosswatt/huella/blob/main/R30-Real-Time-Demo.gif (real-time)
+3. https://github.com/bosswatt/huella/blob/main/R30-Freehand-QR-Code.gif (edited)
 
 Teach LLM's about the software you use.
 Show a few routines by hand.
