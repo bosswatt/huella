@@ -48,3 +48,18 @@ names. So the window has to stand where it stood for SCOPE.
 
 It is sent fast: a click takes a few hundredths of a second, a stroke a tenth
 or two. 
+
+## What it records
+
+1. A click with the left button, the right, or the wheel pressed down: WHAT it landed on, and WHERE. Shift, Ctrl, Alt or Win held for a click stay with it. Two clicks in quick succession are kept, and played back, as two.
+2. Typing. What is typed between two clicks is one step, key by key, on the rhythm it was typed.
+3. A selection. A left press that travels before it lets go: where it began, where it let go, and the print read between the two.
+4. A turn of the wheel. Where the cursor stood, which way the wheel went and how many notches, and how far the page went for it, in pixels, measured off the screen.
+5. A note on any step, written once the recording is done.
+
+Clicks and keys on HUELLA's own page are never recorded. Nor is a key pressed while the halo is up. While a recording or a run is on, F1 to F11 belong to HUELLA: Windows hands them to no other program, and they are never part of a macro. The rest of the time they are ordinary keys. F12 is left alone.
+
+
+
+
+
