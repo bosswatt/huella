@@ -1,26 +1,23 @@
 # HUELLA
 
-A macro recorder for Windows that records WHAT you clicked as well as WHERE.
+Download `huella-r30.exe` and run it. A browser tab opens at
+`http://127.0.0.1:9191` with UI.
 
 1. https://github.com/bosswatt/huella/blob/main/R30-Sunset-Demo.gif (real-time)
 2. https://github.com/bosswatt/huella/blob/main/R30-Real-Time-Demo.gif (real-time)
 3. https://github.com/bosswatt/huella/blob/main/R30-Freehand-QR-Code.gif (edited)
 
-Teach LLM's about the software you use.
-Show a few routines by hand.
-Share info with any LLM for asynchronous task creation.
+A macro recorder for Windows that teaches LLM's WHAT you clicked as well as WHERE. 
 
 One .exe. No install, no dependencies, no account, nothing leaves the machine.
 Status: r30 hitting ~10 keyboard/mouse command per second.
 
 ## Run it
 
-Download `huella-r30.exe` and run it. A browser tab opens at
-`http://127.0.0.1:9191` — leave it open, it is the reader. Put the program
-you want worked in front.
-
 Put the pointer in a corner of the screen, any of the four. The halo comes up
 round the pointer with four keys. A corner again puts it away.
+
+Show a few routines by hand with lock. Share info with any LLM for custom task creation.
 
 ## The four moves
 
