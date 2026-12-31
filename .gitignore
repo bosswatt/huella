@@ -1,1 +1,7 @@
+# what a build or a run leaves behind; a release exe is huella-rNN.exe, and is kept
 bench/work/
+/huella
+/huella.exe
+/huella-sim
+huella-macro.json
+huella-kit.json
