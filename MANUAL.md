@@ -831,7 +831,7 @@ When r30 was built only part of the bench was run on it: the kit bench as far
 as its last section, 123 checks, with no failure. The whole bench has been run
 on it since, as it stands in this repository. The stand-in half is 599 checks
 across its five benches, and all pass; one of them, in the last section of the
-kit bench, failed in one run of three and passed in the other two. The Wine
+kit bench, failed in one run of four and passed in the other three. The Wine
 half is 143 checks, and all pass, on a build that is the exe in this
 repository byte for byte.
 On a Windows machine r30 has been run by its owner: in Paint, which is what

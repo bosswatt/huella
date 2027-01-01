@@ -64,12 +64,13 @@ shows; without one the screen is 640x360 and empty. The suites draw theirs in th
 - One suite alone, once `run.sh` has built into `bench/work/`: `node kit-test.js`, from
   `bench/`. `bench/work/` is not kept by git, and a Wine run leaves 700 MB in it.
 - Known wobble: in `kit-test.js`, "it finds its own plate in its camera's picture…" failed in
-  one run of three on r30: one look of 141 found something of the halo still up. Run the suite
+  one run of four on r30: one look of 141 found something of the halo still up. Run the suite
   again before reading anything into it.
 - Neither half is Windows. The top of `run.sh` lists what only a real machine can say.
 
-r30 as it stands here passed all of it on 2026-12-31, the Wine half on a build that is
-`huella-r30.exe` byte for byte. When r30 was built, only part of the kit suite had been run.
+r30 as it stands here passed all of it at the turn of 2027, built with the release Go: the
+Wine half on a build that is `huella-r30.exe` byte for byte. When r30 was built, only part of
+the kit suite had been run.
 
 ## With each rev
 
