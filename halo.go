@@ -78,6 +78,7 @@ var (
 	haloRed    = [3]byte{0xB3, 0x26, 0x1E} // a recording
 	haloGreen  = [3]byte{0x1F, 0x7A, 0x33} // what is switched on
 	haloGrey   = [3]byte{0x55, 0x55, 0x55} // the pointer over nothing that was read
+	haloGold   = [3]byte{0xD4, 0xA8, 0x32} // the sigil's mark
 )
 
 // how near a corner of the screen counts as in it: more on a finer screen
@@ -935,6 +936,50 @@ func (p *haloPic) hoop(cx, cy, r, band, edge float64, col [3]byte) {
 	}
 }
 
+// A filled disc, anti-aliased at the edge. Where it is drawn over what is there already, the new covers the old as
+// far as it is solid: a disc at full strength hides the old altogether.
+func (p *haloPic) disc(cx, cy, r float64, col [3]byte, alpha float64) {
+	if alpha <= 0 || r <= 0 {
+		return
+	}
+	for y := max(int(cy-r)-1, 0); y < min(int(cy+r)+2, p.h); y++ {
+		for x := max(int(cx-r)-1, 0); x < min(int(cx+r)+2, p.w); x++ {
+			d := math.Hypot(float64(x)+0.5-cx, float64(y)+0.5-cy)
+			a := math.Max(0, math.Min(1, r-d+0.5)) * alpha
+			if a <= 0 {
+				continue
+			}
+			i := (y*p.w + x) * 4
+			sa := float64(p.px[i+3]) / 255
+			for c := 0; c < 3; c++ {
+				p.px[i+c] = byte(float64(col[2-c])*a + float64(p.px[i+c])*(1-a) + 0.5)
+			}
+			p.px[i+3] = byte((a+sa*(1-a))*255 + 0.5)
+		}
+	}
+}
+
+// A line from one point to another, one pixel wide, drawn over what is there.
+func (p *haloPic) stroke(x0, y0, x1, y1 float64, col [3]byte, alpha float64) {
+	if alpha <= 0 {
+		return
+	}
+	dx, dy := x1-x0, y1-y0
+	n := int(math.Max(math.Abs(dx), math.Abs(dy))) + 1
+	for i := 0; i <= n; i++ {
+		t := float64(i) / float64(n)
+		sx, sy := int(x0+dx*t+0.5), int(y0+dy*t+0.5)
+		if sx >= 0 && sx < p.w && sy >= 0 && sy < p.h {
+			j := (sy*p.w + sx) * 4
+			sa := float64(p.px[j+3]) / 255
+			for c := 0; c < 3; c++ {
+				p.px[j+c] = byte(float64(col[2-c])*alpha + float64(p.px[j+c])*(1-alpha) + 0.5)
+			}
+			p.px[j+3] = byte((alpha+sa*(1-alpha))*255 + 0.5)
+		}
+	}
+}
+
 // The size the keys are printed in on a display: capitals thirteen pixels tall where Windows draws at 100% - they are
 // read at a glance, a size up from the overlay's numbers - and as much more as Windows itself enlarges things by.
 func haloStep(dpi int) int {
@@ -947,135 +992,247 @@ func haloStep(dpi int) int {
 	return best
 }
 
-// How far from the pointer the plates of the keys begin, how far from it the ring runs, and how tall a plate is, on
-// a display: the plates begin far enough out for the one at eight to clear the one at seven.
+// How far from the pointer the petals stand, how far from it the ring runs, and how wide a petal is, on a display:
+// the petals stand far enough out that two side by side do not meet.
 func haloReach(dpi int) (ra, r, ph int) {
 	px := func(n int) int { return max(1, (n*dpi+48)/96) }
 	f, k := typeOf(haloStep(dpi))
-	ph = f.h*k + 2*px(4) + 4*px(1)
-	ra = max(px(48), (ph/2+px(3))*1000/366+1)
-	return ra, ra - px(8), ph
+	cw := f.w * k
+	pr := max(px(16), (5*cw+2*px(5))/2) // a petal big enough for a five-letter label
+	ra = max(px(44), int(1.5*float64(pr)+0.5)+px(4))
+	return ra, ra - px(8), 2 * pr
 }
 
-// The ring, drawn, and nothing but the ring. Said back with the picture: how wide it is - it is square, and the
-// pointer belongs on the middle of it.
-func haloHoop(col [3]byte, dpi int) ([]byte, int) {
+// The sigil: the ring round the pointer and its marks - concentric hoops, tick marks, cross lines and rune dots. Said
+// back with the picture: how wide it is - it is square, and the pointer belongs on its middle.
+// phase counts slowly upward and the tick marks go round with it, so that the sigil turns.
+func haloSigil(col [3]byte, dpi, phase int) ([]byte, int) {
 	px := func(n int) int { return max(1, (n*dpi+48)/96) }
 	_, r, _ := haloReach(dpi)
 	band, e := px(2), px(1)
-	c := r + band + e + 1
+	margin := px(20)
+	c := r + band + e + margin + 1
 	pic := &haloPic{w: 2*c + 1, h: 2*c + 1}
 	pic.px = make([]byte, pic.w*pic.h*4)
-	pic.hoop(float64(c)+0.5, float64(c)+0.5, float64(r), float64(band), float64(e), col)
+	cx, cy := float64(c)+0.5, float64(c)+0.5
+	rot := float64(phase) * 0.003
+
+	// outer guide ring
+	pic.hoop(cx, cy, float64(r+px(14)), 0.5, 0.5, haloGold)
+
+	// tick marks round the outer guide ring
+	tr := float64(r + px(14))
+	for i := 0; i < 48; i++ {
+		a := float64(i)/48*2*math.Pi + rot
+		major := i%6 == 0
+		var tl, ta float64
+		if major {
+			tl, ta = float64(px(5)), 0.35
+		} else {
+			tl, ta = float64(px(2)), 0.12
+		}
+		pic.stroke(cx+math.Cos(a)*tr, cy+math.Sin(a)*tr, cx+math.Cos(a)*(tr+tl), cy+math.Sin(a)*(tr+tl), haloGold, ta)
+	}
+
+	// cardinal cross lines: one toward each of the four petals
+	for i := 0; i < 4; i++ {
+		a := float64(i) * math.Pi / 2
+		r0, r1 := float64(px(6)), float64(r)-float64(px(4))
+		pic.stroke(cx+math.Cos(a)*r0, cy+math.Sin(a)*r0, cx+math.Cos(a)*r1, cy+math.Sin(a)*r1, col, 0.1)
+	}
+
+	// diagonal cross lines: between the petals
+	for i := 0; i < 4; i++ {
+		a := float64(i)*math.Pi/2 + math.Pi/4
+		r0, r1 := float64(px(10)), float64(r)*0.7
+		pic.stroke(cx+math.Cos(a)*r0, cy+math.Sin(a)*r0, cx+math.Cos(a)*r1, cy+math.Sin(a)*r1, col, 0.05)
+	}
+
+	// rune dots between the cardinal directions
+	for i := 0; i < 4; i++ {
+		a := float64(i)*math.Pi/2 + math.Pi/4 + rot*0.5
+		dr := float64(r) * 0.85
+		pic.disc(cx+math.Cos(a)*dr, cy+math.Sin(a)*dr, float64(px(1))+0.5, haloGold, 0.2)
+	}
+
+	// main ring
+	pic.hoop(cx, cy, float64(r), float64(band), float64(e), col)
+
+	// inner guide ring
+	pic.hoop(cx, cy, float64(r)*0.35, 0.5, 0.5, haloGold)
+
 	return pic.px, pic.w
 }
 
-// where a key's plate stands by the ring: its corner, how big it is, and whether its key is at its right end
-type haloPlate struct {
-	x, y, w, h int
-	flip       bool
-}
-
-// The keys, drawn. They go round the ring by the clock, the first at five, then six, seven, eight, one, two and three:
-// a plate each, with the key at the end of it that is against the ring and what the key does beside that. Over the
-// ring, at twelve, is what the halo says - and after that, where a routine is being locked, one small block for each
-// command it has so far: a clip, filling. Said back with the picture: how big it is, and which pixel of it the pointer
-// belongs on, where the keys have room to stand round the ring as they like to.
+// The keys, drawn. They go round the ring as petals of the sigil - discs at the cardinal directions, each with its
+// key above it and its label inside. Over the ring, at twelve, is what the halo says - and after that, where a
+// routine is being locked, one small block for each command it has so far. Said back with the picture: how big it is,
+// and which pixel of it the pointer belongs on, where the petals have room to stand round the ring.
 func haloDraw(keys []haloKey, hub string, hubCol [3]byte, pips, dpi int) ([]byte, int, int, [2]int) {
 	px := func(n int) int { return max(1, (n*dpi+48)/96) }
-	stepK, stepH := haloStep(dpi), typeFor(dpi) // the keys in their own size; what the halo says, in the overlay's
+	stepK, stepH := haloStep(dpi), typeFor(dpi)
 	fk, kk := typeOf(stepK)
 	fh, kh := typeOf(stepH)
 	cw, th := fk.w*kk, fk.h*kk
-	e, pad := px(1), px(6)
-	ra, _, ph := haloReach(dpi)
-	if len(keys) > 7 {
-		keys = keys[:7]
+	e := px(1)
+	ra, _, _ := haloReach(dpi)
+
+	nk := len(keys)
+	if nk > 7 {
+		nk = 7
 	}
-	if len(keys) > 5 {
-		ra = max(ra, 2*ph+px(4)) // where there are plates at two and at three, they are to clear each other
-	}
-	plates := make([]haloPlate, len(keys))
-	caps := make([]int, len(keys)) // how wide the key itself is written: one letter, or a word - ENTER
-	clock := [7]int{5, 6, 7, 8, 1, 2, 3}
-	for i, k := range keys {
-		caps[i] = len(typeFit(k.K))*cw + 2*pad
-		w := 4*e + caps[i] + max(len(typeFit(k.Label)), k.Wide)*cw + 2*pad
-		ang := float64(clock[i]) * math.Pi / 6
-		ax, ay := int(math.Round(float64(ra)*math.Sin(ang))), int(math.Round(-float64(ra)*math.Cos(ang)))
-		pl := haloPlate{w: w, h: ph}
-		switch clock[i] {
-		case 5:
-			pl.x, pl.y = ax, ay
-		case 6:
-			pl.x, pl.y = -w/2, int(math.Round(float64(ra)*math.Cos(math.Pi/6)))+ph+px(4) // under the two beside it
-		case 7:
-			pl.x, pl.y, pl.flip = ax-w, ay, true
-		case 8:
-			pl.x, pl.y, pl.flip = ax-w, ay-ph/2, true
-		case 1:
-			pl.x, pl.y = ax, ay-ph
-		default:
-			pl.x, pl.y = ax, ay-ph/2
+
+	// how big a petal is: tall enough for a line of print, wide enough for the longest short label
+	pr := th/2 + px(8)
+	for i := 0; i < nk; i++ {
+		n := min(len(typeFit(keys[i].Label)), 8)
+		if half := (n*cw + px(8)) / 2; half > pr {
+			pr = half
 		}
-		plates[i] = pl
 	}
+
+	// where each petal stands: four at the cardinal directions, more than four evenly round
+	angles := make([]float64, nk)
+	if nk <= 4 {
+		for i := range angles {
+			angles[i] = -math.Pi/2 + float64(i)*math.Pi/2
+		}
+	} else {
+		for i := range angles {
+			angles[i] = -math.Pi/2 + float64(i)/float64(nk)*2*math.Pi
+		}
+	}
+
+	// where a name is being typed: a wide plate for the name, and a disc for ENTER
+	nameMenu := nk == 2 && keys[0].Wide > 0
+
+	// the hub plate
 	hub = typeFit(hub)
 	pips = max(0, min(pips, haloClipMost))
-	pw, pg := px(4), px(2) // a block of the clip, and the gap to the next
+	pw, pg := px(4), px(2)
 	hw, hh := len(hub)*fh.w*kh+2*px(5)+2*e, fh.h*kh+2*px(3)+2*e
 	if pips > 0 {
 		hw += px(4) + pips*(pw+pg)
 	}
-	hx, hy := -hw/2, -ra-hh
-	if len(keys) > 4 {
-		hy = min(hy, plates[4].y-px(4)-hh) // over the plate at one, where there is one
+
+	// the hub's position, in coordinates where the pointer is at (0,0)
+	var hx, hy int
+	if hub != "" || pips > 0 {
+		if nk > 0 && !nameMenu {
+			hy = -ra - pr - px(4) - hh
+		} else if nameMenu {
+			nh := th + 2*px(4) + 2*e
+			hy = -ra - nh/2 - px(4) - hh
+		} else {
+			hy = -hh / 2
+		}
+		hx = -hw / 2
 	}
-	x0, y0, x1, y1 := hx, hy, hx+hw, hy+hh
-	for _, pl := range plates {
-		x0, y0, x1, y1 = min(x0, pl.x), min(y0, pl.y), max(x1, pl.x+pl.w), max(y1, pl.y+pl.h)
+
+	// the bounding box of everything, in coordinates where the pointer is at (0,0)
+	x0, y0, x1, y1 := 0, 0, 0, 0
+	if hub != "" || pips > 0 {
+		x0, y0, x1, y1 = hx, hy, hx+hw, hy+hh
 	}
+	if nameMenu {
+		nw := max(keys[0].Wide, len(typeFit(keys[0].Label)))*cw + 2*px(8) + 2*e
+		nh := th + 2*px(4) + 2*e
+		nx, ny := -nw/2, -ra-nh/2
+		x0, y0, x1, y1 = min(x0, nx), min(y0, ny), max(x1, nx+nw), max(y1, ny+nh)
+		ey := ra + pr + 1
+		x0, y0, x1, y1 = min(x0, -pr-1), min(y0, y0), max(x1, pr+1), max(y1, ey)
+	} else {
+		for i := 0; i < nk; i++ {
+			a := angles[i]
+			pcx := int(math.Round(float64(ra) * math.Cos(a)))
+			pcy := int(math.Round(float64(ra) * math.Sin(a)))
+			x0, y0 = min(x0, pcx-pr-1), min(y0, pcy-pr-1)
+			x1, y1 = max(x1, pcx+pr+1), max(y1, pcy+pr+1)
+			// the key number above the petal
+			y0 = min(y0, pcy-pr-fh.h*kh-px(2))
+		}
+	}
+
 	pic := &haloPic{w: x1 - x0, h: y1 - y0}
 	pic.px = make([]byte, pic.w*pic.h*4)
+	ax, ay := -x0, -y0 // the pointer's position in picture coordinates
 	white := [3]byte{0xFF, 0xFF, 0xFF}
-	for i, k := range keys {
-		pl := plates[i]
-		x, y := pl.x-x0, pl.y-y0
-		edge, capCol, ground, ink := haloInk, haloInk, haloGround, haloInk
-		switch k.Tone {
-		case "":
-		case "off":
-			edge, capCol, ink = haloSoft, haloSoft, haloSoft
-		case "on":
-			ground, ink = haloGreen, white
-		case "rec":
-			ground, ink = haloRed, white
-		default:
-			ground, ink = overlayColour(k.Tone), white
+
+	if nameMenu {
+		// the name being typed: a wide plate above the pointer, and a disc for ENTER below it
+		nw := max(keys[0].Wide, len(typeFit(keys[0].Label)))*cw + 2*px(8) + 2*e
+		nh := th + 2*px(4) + 2*e
+		nx, ny := ax-nw/2, ay-ra-nh/2
+		pic.fill(nx, ny, nw, nh, haloGround)
+		pic.fill(nx+e, ny+e, nw-2*e, nh-2*e, haloInk)
+		pic.say(nx+e+px(8), ny+e+px(4), typeFit(keys[0].Label), stepK, white)
+		ecx, ecy := float64(ax), float64(ay+ra)
+		pic.disc(ecx, ecy, float64(pr), haloGround, 1)
+		pic.disc(ecx, ecy, float64(pr)-float64(2*e), haloGreen, 1)
+		pic.hoop(ecx, ecy, float64(pr)-1, float64(max(1, px(1))), 0.5, haloGreen)
+		el := typeFit(keys[1].Label)
+		etw := len(el) * cw
+		pic.say(int(ecx)-etw/2, int(ecy)-th/2, el, stepK, white)
+	} else {
+		// radial petals
+		for i := 0; i < nk; i++ {
+			k := keys[i]
+			a := angles[i]
+			pcx := float64(ax) + float64(ra)*math.Cos(a)
+			pcy := float64(ay) + float64(ra)*math.Sin(a)
+
+			edge, ground, ink := haloGold, haloGround, haloInk
+			switch k.Tone {
+			case "":
+			case "off":
+				edge, ink = haloSoft, haloSoft
+			case "on":
+				edge, ground, ink = haloGreen, haloGreen, white
+			case "rec":
+				edge, ground, ink = haloRed, haloRed, white
+			default:
+				oc := overlayColour(k.Tone)
+				edge, ground, ink = oc, oc, white
+			}
+
+			pic.disc(pcx, pcy, float64(pr), haloGround, 1)
+			if ground != haloGround {
+				pic.disc(pcx, pcy, float64(pr)-float64(2*e), ground, 1)
+			}
+			pic.hoop(pcx, pcy, float64(pr)-1, float64(max(1, px(1))), 0.5, edge)
+
+			label := typeFit(k.Label)
+			if lw := len(label) * cw; lw > 2*pr-px(4) {
+				n := (2*pr - px(4)) / cw
+				if n > 2 {
+					label = label[:n-2] + ".."
+				} else if n > 0 {
+					label = label[:n]
+				}
+			}
+			tw := len(label) * cw
+			pic.say(int(math.Round(pcx))-tw/2, int(math.Round(pcy))-th/2, label, stepK, ink)
+
+			kl := typeFit(k.K)
+			if len(kl) > 0 && len(kl) <= 2 {
+				ktw := len(kl) * fh.w * kh
+				pic.say(int(math.Round(pcx))-ktw/2, int(math.Round(pcy))-pr-fh.h*kh-px(2), kl, stepH, haloSoft)
+			}
 		}
-		pic.fill(x, y, pl.w, pl.h, haloGround)             // a pale edge, to show on a dark ground;
-		pic.fill(x+e, y+e, pl.w-2*e, pl.h-2*e, edge)       // its border;
-		ix, iy, iw, ih := x+2*e, y+2*e, pl.w-4*e, pl.h-4*e // and inside that the key and what it does
-		kx, lx := ix, ix+caps[i]
-		if pl.flip {
-			kx, lx = ix+iw-caps[i], ix
-		}
-		pic.fill(kx, iy, caps[i], ih, capCol)
-		pic.fill(lx, iy, iw-caps[i], ih, ground)
-		ty := iy + (ih-th)/2
-		pic.say(kx+pad, ty, typeFit(k.K), stepK, white)
-		pic.say(lx+pad, ty, typeFit(k.Label), stepK, ink)
 	}
+
+	// the hub plate
 	if hub != "" || pips > 0 {
-		x, y := hx-x0, hy-y0
-		pic.fill(x, y, hw, hh, haloGround)
-		pic.fill(x+e, y+e, hw-2*e, hh-2*e, hubCol)
-		pic.say(x+e+px(5), y+e+px(3), hub, stepH, white)
-		for i, bx := 0, x+e+px(5)+len(hub)*fh.w*kh+px(4); i < pips; i++ {
-			pic.fill(bx+i*(pw+pg), y+e+px(3), pw, fh.h*kh, white)
+		dx, dy := hx-x0, hy-y0
+		pic.fill(dx, dy, hw, hh, haloGround)
+		pic.fill(dx+e, dy+e, hw-2*e, hh-2*e, hubCol)
+		pic.say(dx+e+px(5), dy+e+px(3), hub, stepH, white)
+		for j, bx := 0, dx+e+px(5)+len(hub)*fh.w*kh+px(4); j < pips; j++ {
+			pic.fill(bx+j*(pw+pg), dy+e+px(3), pw, fh.h*kh, white)
 		}
 	}
-	return pic.px, pic.w, pic.h, [2]int{-x0, -y0}
+
+	return pic.px, pic.w, pic.h, [2]int{ax, ay}
 }
 
 // how many blocks the clip shows: a routine longer than that still counts on, in figures
@@ -1151,7 +1308,7 @@ func haloRingLocked(x, y, dpi int, col [3]byte) {
 	ring := &halo.pics[haloRing]
 	if key := fmt.Sprint(dpi, col); key != halo.drawn[haloRing] {
 		halo.drawn[haloRing] = key
-		ring.Pix, ring.W = haloHoop(col, dpi)
+		ring.Pix, ring.W = haloSigil(col, dpi, 0)
 		ring.H = ring.W
 		_, halo.radius, _ = haloReach(dpi)
 		ring.Gen++
