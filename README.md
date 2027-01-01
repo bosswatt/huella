@@ -60,7 +60,8 @@ or two.
 
 Clicks and keys on HUELLA's own page are never recorded. Nor is a key pressed while the halo is up. While a recording or a run is on, F1 to F11 belong to HUELLA: Windows hands them to no other program, and they are never part of a macro. The rest of the time they are ordinary keys. F12 is left alone.
 
+## More
 
-
-
-
+- [MANUAL.md](MANUAL.md): the long version. Every move in full, how it works, its limits, and how to build and test it.
+- [bench/](bench/): the test bench each rev is built against.
+- [huella-notes-r1.md](huella-notes-r1.md): how it was made.

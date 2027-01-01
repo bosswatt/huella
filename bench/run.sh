@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # The HUELLA test bench.   ./run.sh <folder with the source files> [sim|wine|all]      from here:  ./run.sh .. sim
 #
-# Needs: Linux, Go 1.24, Node with Playwright, Google Chrome, Xvfb, xdotool, ImageMagick and Wine
+# Needs: Linux, Go 1.21 or later, Node with Playwright, Google Chrome, Xvfb, xdotool, ImageMagick and Wine
 #        (on Ubuntu:  apt-get install -y --no-install-recommends wine wine64 xdotool imagemagick).
 #        HUELLA_CHROME says where Chrome is, if not at /usr/bin/google-chrome; HUELLA_PLAYWRIGHT where Playwright is,
 #        if Node cannot find it by name. What the bench makes goes to ./work, or to HUELLA_WORK.
+#        The program is built with the Go a release is built with, go1.24.7, fetched where the Go here is another:
+#        the checksum printed for huella.exe is then the release's own. HUELLA_GO names another Go; local is the one here.
 #
 # sim   builds the stand-in - the program with a made-up screen, mouse, keyboard and hands in place of Windows - and runs
 #       the real page against it in headless Chrome. Everything but Windows itself is under test here. sim-test.js
@@ -81,7 +83,7 @@ SRC="$(cd "${1:?usage: run.sh <folder with the source> [sim|wine|all]}" && pwd)"
 WHAT="${2:-all}"
 export HUELLA_WORK="${HUELLA_WORK:-$HERE/work}"
 mkdir -p "$HUELLA_WORK"
-export PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOFLAGS=-mod=mod
+export PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN="${HUELLA_GO:-go1.24.7}" GOFLAGS=-mod=mod
 
 (cd "$SRC" && test -z "$(gofmt -l .)" && go vet . && GOOS=windows GOARCH=amd64 go vet . \
   && go build -buildvcs=false -o "$HUELLA_WORK/huella-sim" . \
